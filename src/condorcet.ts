@@ -14,6 +14,16 @@ export interface PairwiseOptions {
 }
 
 /**
+ * A candidate and its rank. Tied candidates share a rank and the next one is
+ * skipped (1, 1, 3).
+ */
+export interface RankedCandidate {
+  candidate: string;
+  /** 1 is the best rank */
+  rank: number;
+}
+
+/**
  * Determines the Condorcet winner using pairwise comparisons.
  *
  * The Condorcet method finds the candidate who would win a head-to-head
@@ -107,6 +117,73 @@ export function pairwiseMatrix(
   });
 
   return matrix;
+}
+
+/**
+ * Ranks every candidate with the Schulze method (also called beatpath).
+ *
+ * The Schulze method always gives a result, even when the majorities form a
+ * cycle, and its winner is the Condorcet winner whenever there is one.
+ *
+ * A candidate X beats Y head-to-head when more ballots prefer X to Y than Y to
+ * X, and the strength of that win is the number of ballots that prefer X
+ * ("winning votes"). A path is a chain of wins, as strong as its weakest one.
+ * X ranks above Y when its strongest path to Y is stronger than the way back.
+ *
+ * The rank of a candidate is 1 + the number of candidates ranked above it.
+ * Tied candidates share a rank and keep the order of `candidates`; the next
+ * rank is skipped (1, 1, 3).
+ *
+ * @param candidates - Array of candidate identifiers
+ * @param ballots - Array of ranked ballots, where each ballot is an array
+ *                  of candidates in order of preference
+ * @param options - How to count the candidates a ballot leaves out
+ * @returns The candidates from best to worst, with their rank
+ * @throws Error if candidates or ballots are empty
+ *
+ * @example
+ * ```typescript
+ * // A beats B 5-2, B beats C 5-2 and C beats A 4-3: no Condorcet winner
+ * const ballots = [
+ *   ['A', 'B', 'C'],
+ *   ['A', 'B', 'C'],
+ *   ['A', 'B', 'C'],
+ *   ['B', 'C', 'A'],
+ *   ['B', 'C', 'A'],
+ *   ['C', 'A', 'B'],
+ *   ['C', 'A', 'B'],
+ * ];
+ * schulzeRanking(['A', 'B', 'C'], ballots);
+ * // Returns [{ candidate: 'A', rank: 1 }, { candidate: 'B', rank: 2 },
+ * //          { candidate: 'C', rank: 3 }]
+ * ```
+ */
+export function schulzeRanking(
+  candidates: string[],
+  ballots: string[][],
+  options: PairwiseOptions = {},
+): RankedCandidate[] {
+  const preferences = pairwiseMatrix(candidates, ballots, options);
+
+  // Strength of the strongest path from a to b, starting with the direct wins
+  const paths = preferences.map((row, a) =>
+    row.map((votes, b) => (votes > preferences[b][a] ? votes : 0)),
+  );
+  // Widest path (Floyd-Warshall): try every candidate as an intermediate step
+  paths.forEach((fromVia, via) => {
+    paths.forEach((from) => {
+      from.forEach((strength, to) => {
+        from[to] = Math.max(strength, Math.min(from[via], fromVia[to]));
+      });
+    });
+  });
+
+  return [...new Set(candidates)]
+    .map((candidate, a) => ({
+      candidate,
+      rank: 1 + paths.filter((from, b) => from[a] > paths[a][b]).length,
+    }))
+    .sort((a, b) => a.rank - b.rank);
 }
 
 /**

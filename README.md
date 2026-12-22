@@ -1,6 +1,6 @@
 # condorcet-winner
 
-A TypeScript library implementing two major ranked voting methods: **Condorcet method** and **Borda count**. Compare results, understand voting paradoxes, and choose the right method for your use case.
+A TypeScript library implementing the major ranked voting methods: **Condorcet method**, **Schulze method** and **Borda count**. Compare results, understand voting paradoxes, and choose the right method for your use case.
 
 ## Installation
 
@@ -99,9 +99,40 @@ const winner = bordaWinner(
 
 ---
 
+### `schulzeRanking(candidates, ballots, options?)`
+
+Ranks every candidate with the **Schulze method** (beatpath), which gives a result even when `condorcetWinner` returns `null` because of a cycle. When there is a Condorcet winner, it is ranked first.
+
+- **Win:** X beats Y when more ballots prefer X to Y than Y to X. The strength of the win is the number of ballots that prefer X ("winning votes").
+- **Path:** a chain of wins, as strong as its weakest one. X ranks above Y when its strongest path to Y is stronger than the way back.
+- **Rank:** 1 + the number of candidates ranked above. Tied candidates share a rank, keep the order of `candidates`, and the next rank is skipped (1, 1, 3).
+
+It takes the same parameters as `condorcetWinner` and returns `{ candidate, rank }[]`, from best to worst.
+
+```typescript
+import { condorcetWinner, schulzeRanking } from 'condorcet-winner';
+
+// A beats B 5-2, B beats C 5-2, C beats A 4-3
+const ballots = [
+  ['A', 'B', 'C'], ['A', 'B', 'C'], ['A', 'B', 'C'],
+  ['B', 'C', 'A'], ['B', 'C', 'A'],
+  ['C', 'A', 'B'], ['C', 'A', 'B'],
+];
+
+condorcetWinner(['A', 'B', 'C'], ballots); // null
+schulzeRanking(['A', 'B', 'C'], ballots);
+// [
+//   { candidate: 'A', rank: 1 },
+//   { candidate: 'B', rank: 2 },
+//   { candidate: 'C', rank: 3 }
+// ]
+```
+
+---
+
 ### `pairwiseMatrix(candidates, ballots, options?)`
 
-Returns the head-to-head counts behind the Condorcet method, as a `number[][]`: `matrix[i][j]` is the number of ballots that prefer candidate `i` to candidate `j`. Rows and columns follow the order of `candidates`, without repeats.
+Returns the head-to-head counts behind both Condorcet methods, as a `number[][]`: `matrix[i][j]` is the number of ballots that prefer candidate `i` to candidate `j`. Rows and columns follow the order of `candidates`, without repeats.
 
 ```typescript
 import { pairwiseMatrix } from 'condorcet-winner';
@@ -209,7 +240,7 @@ bordaWinner(candidates, ballots);     // Returns 'A'
 ```
 
 - **Condorcet:** a head-to-head only counts the ballots that rank both candidates.
-  With `{ unranked: 'last' }`, a ballot also prefers every candidate it ranks to every candidate it leaves out, and says nothing between two candidates it leaves out. This applies to `condorcetWinner` and `pairwiseMatrix`.
+  With `{ unranked: 'last' }`, a ballot also prefers every candidate it ranks to every candidate it leaves out, and says nothing between two candidates it leaves out. This applies to `condorcetWinner`, `schulzeRanking` and `pairwiseMatrix`.
 - **Borda:** a candidate missing from a ballot gets no points from it.
 - Names that are not in `candidates` are ignored and do not take a rank. A name repeated on a ballot counts once, at its best rank.
 
@@ -232,6 +263,12 @@ function condorcetWinner(
   options?: PairwiseOptions
 ): string | null;
 
+function schulzeRanking(
+  candidates: string[],
+  ballots: string[][],
+  options?: PairwiseOptions
+): RankedCandidate[];
+
 function pairwiseMatrix(
   candidates: string[],
   ballots: string[][],
@@ -247,9 +284,10 @@ function bordaWinner(
 ## Algorithm Complexity
 
 - **Condorcet:** O(n² × m) where n = candidates, m = ballots
+- **Schulze:** O(n² × m + n³)
 - **Borda:** O(n × m) where n = candidates, m = ballots
 
-Both are efficient for typical election sizes (< 100 candidates, < 10,000 ballots).
+All are efficient for typical election sizes (< 100 candidates, < 10,000 ballots).
 
 ## Contributing
 
@@ -266,6 +304,7 @@ MIT
 ## References
 
 - [Condorcet method (Wikipedia)](https://en.wikipedia.org/wiki/Condorcet_method)
+- [Schulze method (Wikipedia)](https://en.wikipedia.org/wiki/Schulze_method)
 - [Borda count (Wikipedia)](https://en.wikipedia.org/wiki/Borda_count)
 - [Condorcet paradox (Wikipedia)](https://en.wikipedia.org/wiki/Condorcet_paradox)
 - [Voting systems comparison](https://en.wikipedia.org/wiki/Comparison_of_electoral_systems)
