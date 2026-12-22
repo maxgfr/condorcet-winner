@@ -37,7 +37,7 @@ console.log('Borda winner:', borda); // 'Alice'
 
 ## API Reference
 
-### `condorcetWinner(candidates, ballots)`
+### `condorcetWinner(candidates, ballots, options?)`
 
 Determines the winner using the **Condorcet method** (pairwise comparisons).
 
@@ -49,6 +49,7 @@ Determines the winner using the **Condorcet method** (pairwise comparisons).
 **Parameters:**
 - `candidates: string[]` - Array of candidate identifiers
 - `ballots: string[][]` - Array of ranked ballots (ordered by preference)
+- `options.unranked: 'ignore' | 'last'` - How to count the candidates a ballot leaves out, see [Incomplete Ballots](#incomplete-ballots) (default: `'ignore'`)
 
 **Returns:** `string | null` - The Condorcet winner, or `null` if paradox
 
@@ -94,6 +95,23 @@ const winner = bordaWinner(
   ]
 );
 // Returns 'A' (7 points total)
+```
+
+---
+
+### `pairwiseMatrix(candidates, ballots, options?)`
+
+Returns the head-to-head counts behind the Condorcet method, as a `number[][]`: `matrix[i][j]` is the number of ballots that prefer candidate `i` to candidate `j`. Rows and columns follow the order of `candidates`, without repeats.
+
+```typescript
+import { pairwiseMatrix } from 'condorcet-winner';
+
+pairwiseMatrix(['A', 'B', 'C'], [['A', 'B', 'C'], ['B', 'C', 'A'], ['A', 'C', 'B']]);
+// [
+//   [0, 2, 2], // A is preferred to B by 2 ballots, to C by 2 ballots
+//   [1, 0, 2],
+//   [1, 1, 0]
+// ]
 ```
 
 ## When to Use Each Method
@@ -191,8 +209,17 @@ bordaWinner(candidates, ballots);     // Returns 'A'
 ```
 
 - **Condorcet:** a head-to-head only counts the ballots that rank both candidates.
+  With `{ unranked: 'last' }`, a ballot also prefers every candidate it ranks to every candidate it leaves out, and says nothing between two candidates it leaves out. This applies to `condorcetWinner` and `pairwiseMatrix`.
 - **Borda:** a candidate missing from a ballot gets no points from it.
 - Names that are not in `candidates` are ignored and do not take a rank. A name repeated on a ballot counts once, at its best rank.
+
+```typescript
+// 3 voters only rank A, 2 voters prefer B to A
+const ballots = [['A'], ['A'], ['A'], ['B', 'A'], ['B', 'A']];
+
+condorcetWinner(['A', 'B'], ballots); // 'B' (2-0)
+condorcetWinner(['A', 'B'], ballots, { unranked: 'last' }); // 'A' (3-2)
+```
 
 ## TypeScript Support
 
@@ -201,8 +228,15 @@ Full TypeScript support with type definitions included:
 ```typescript
 function condorcetWinner(
   candidates: string[],
-  ballots: string[][]
+  ballots: string[][],
+  options?: PairwiseOptions
 ): string | null;
+
+function pairwiseMatrix(
+  candidates: string[],
+  ballots: string[][],
+  options?: PairwiseOptions
+): number[][];
 
 function bordaWinner(
   candidates: string[],
