@@ -13,7 +13,7 @@
 
 ### BREAKING CHANGES
 
-* was not released at all.
+* Holes, `null` and `undefined` in the candidates are ignored instead of counting as one more candidate, which can change the Borda winner. An array with nothing else throws `Candidates array cannot be empty`.
 
 # [1.2.0](https://github.com/maxgfr/condorcet-winner/compare/v1.1.2...v1.2.0) (2026-12-22)
 
