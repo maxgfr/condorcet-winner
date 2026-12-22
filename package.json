@@ -27,7 +27,7 @@
     "start": "node build/index.js",
     "dev": "nodemon",
     "develop": "node -r @swc-node/register ./src/index.ts",
-    "test": "jest --passWithNoTests",
+    "test": "jest",
     "test:watch": "jest --watch",
     "clean": "rimraf build",
     "build": "tsc -p tsconfig.build.json",
