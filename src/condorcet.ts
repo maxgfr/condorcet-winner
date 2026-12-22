@@ -14,8 +14,8 @@ export interface PairwiseOptions {
 }
 
 /**
- * A candidate and its rank. Tied candidates share a rank and the next one is
- * skipped (1, 1, 3).
+ * A candidate and its rank: 1 + the number of candidates ranked above it. Tied
+ * candidates share a rank.
  */
 export interface RankedCandidate {
   candidate: string;
@@ -63,7 +63,7 @@ export function condorcetWinner(
   const preferences = pairwiseMatrix(candidates, ballots, options);
 
   // An exact tie is a win for neither, so the winner has to do strictly better
-  const winner = [...new Set(candidates)].find((_, a) =>
+  const winner = uniqueNames(candidates).find((_, a) =>
     preferences.every((row, b) => a === b || preferences[a][b] > row[a]),
   );
 
@@ -103,11 +103,12 @@ export function pairwiseMatrix(
     throw new Error("Option unranked must be 'ignore' or 'last'");
   }
 
-  const names = [...new Set(candidates)];
+  const names = uniqueNames(candidates);
   const indexOf = new Map(names.map((name, index) => [name, index]));
   const matrix = names.map(() => names.map(() => 0));
 
-  rankBallots(names, ballots).forEach((ranking) => {
+  ballots.forEach((ballot) => {
+    const ranking = rankBallot(indexOf, ballot);
     // A ranking iterates from its first to its last candidate
     const ranked = [...ranking.keys()];
     const others =
@@ -138,8 +139,9 @@ export function pairwiseMatrix(
  * X ranks above Y when its strongest path to Y is stronger than the way back.
  *
  * The rank of a candidate is 1 + the number of candidates ranked above it.
- * Tied candidates share a rank and keep the order of `candidates`; the next
- * rank is skipped (1, 1, 3).
+ * Tied candidates share a rank and keep the order of `candidates`. The next rank
+ * is 3 when both are above the third candidate (1, 1, 3), and 2 when only one of
+ * them is (1, 1, 2).
  *
  * @param candidates - Array of candidate identifiers
  * @param ballots - Array of ranked ballots, where each ballot is an array
@@ -185,7 +187,7 @@ export function schulzeRanking(
     });
   });
 
-  return [...new Set(candidates)]
+  return uniqueNames(candidates)
     .map((candidate, a) => ({
       candidate,
       rank: 1 + paths.filter((from, b) => from[a] > paths[a][b]).length,
@@ -261,27 +263,29 @@ export function bordaScores(
 ): BordaScore[] {
   validateInputs(candidates, ballots);
 
-  const names = [...new Set(candidates)];
+  const names = uniqueNames(candidates);
   const scores = new Map<string, number>();
   names.forEach((name) => scores.set(name, 0));
 
   // First place is worth names.length points, second place one less, etc.
-  rankBallots(names, ballots).forEach((ranking) => {
-    ranking.forEach((rank, name) => {
+  ballots.forEach((ballot) => {
+    rankBallot(scores, ballot).forEach((rank, name) => {
       scores.set(name, (scores.get(name) as number) + names.length - rank);
     });
   });
 
   const sorted = [...scores].sort(([, a], [, b]) => b - a);
-  return sorted.map(([candidate, score]) => ({
-    candidate,
-    rank: 1 + sorted.findIndex(([, other]) => other === score),
-    score,
-  }));
+  let rank = 1;
+  return sorted.map(([candidate, score], index) => {
+    if (index > 0 && score < sorted[index - 1][1]) {
+      rank = index + 1;
+    }
+    return { candidate, rank, score };
+  });
 }
 
 function validateInputs(candidates: string[], ballots: string[][]): void {
-  if (!candidates || candidates.length === 0) {
+  if (!candidates || uniqueNames(candidates).length === 0) {
     throw new Error('Candidates array cannot be empty');
   }
   if (!ballots || ballots.length === 0) {
@@ -289,20 +293,25 @@ function validateInputs(candidates: string[], ballots: string[][]): void {
   }
 }
 
-// Turns each ballot into candidate -> rank (0 is first). Names that are not
-// candidates do not take a rank, and a repeated name keeps its best one.
-function rankBallots(
-  names: string[],
-  ballots: string[][],
-): Map<string, number>[] {
-  const known = new Set(names);
-  return ballots.map((ballot) => {
-    const ranking = new Map<string, number>();
-    ballot.forEach((name) => {
-      if (known.has(name) && !ranking.has(name)) {
-        ranking.set(name, ranking.size);
-      }
-    });
-    return ranking;
+// The candidates without repeats nor missing entries, such as the holes that
+// `delete` leaves in an array: Borda would count them as one more candidate
+function uniqueNames(candidates: string[]): string[] {
+  return [...new Set(candidates)].filter(
+    (name) => name !== undefined && name !== null,
+  );
+}
+
+// Turns a ballot into candidate -> rank (0 is first). Names that are not keys of
+// `known` do not take a rank, and a repeated name keeps its best one.
+function rankBallot(
+  known: Map<string, number>,
+  ballot: string[],
+): Map<string, number> {
+  const ranking = new Map<string, number>();
+  ballot.forEach((name) => {
+    if (known.has(name) && !ranking.has(name)) {
+      ranking.set(name, ranking.size);
+    }
   });
+  return ranking;
 }

@@ -73,6 +73,11 @@ describe('schulzeRanking', () => {
     expect(summary('AB', [[]])).toBe('A1 B1');
   });
 
+  it('should rank by the number of candidates above, as documented', () => {
+    // A is above B, and C ties with both
+    expect(summary('ABC', [[...'ABC'], [...'CAB']])).toBe('A1 C1 B2');
+  });
+
   it('should apply the unranked option', () => {
     const ballots = [['A'], ['A'], ['A'], ['B', 'A'], ['B', 'A']];
     expect(summary('AB', ballots)).toBe('B1 A2');

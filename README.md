@@ -105,7 +105,8 @@ Ranks every candidate with the **Schulze method** (beatpath), which gives a resu
 
 - **Win:** X beats Y when more ballots prefer X to Y than Y to X. The strength of the win is the number of ballots that prefer X ("winning votes").
 - **Path:** a chain of wins, as strong as its weakest one. X ranks above Y when its strongest path to Y is stronger than the way back.
-- **Rank:** 1 + the number of candidates ranked above. Tied candidates share a rank, keep the order of `candidates`, and the next rank is skipped (1, 1, 3).
+- **Rank:** 1 + the number of candidates ranked above. Tied candidates share a rank and keep the order of `candidates`.
+  When two candidates tie for first, the third one is ranked 3 if both are above it, and 2 if only one of them is: with the ballots `['A', 'B', 'C']` and `['C', 'A', 'B']`, A is above B but C ties with both, so the ranks are A 1, C 1, B 2.
 
 It takes the same parameters as `condorcetWinner` and returns `{ candidate, rank }[]`, from best to worst.
 
@@ -149,7 +150,7 @@ pairwiseMatrix(['A', 'B', 'C'], [['A', 'B', 'C'], ['B', 'C', 'A'], ['A', 'C', 'B
 
 ### `bordaScores(candidates, ballots)`
 
-Returns the points behind `bordaWinner` as `{ candidate, rank, score }[]`, highest score first. Tied candidates share a rank as in `schulzeRanking`.
+Returns the points behind `bordaWinner` as `{ candidate, rank, score }[]`, highest score first. Tied candidates share a rank, and the next one is skipped (1, 1, 3).
 
 ```typescript
 import { bordaScores } from 'condorcet-winner';
@@ -259,6 +260,7 @@ bordaWinner(candidates, ballots);     // Returns 'A'
 - **Condorcet:** a head-to-head only counts the ballots that rank both candidates.
   With `{ unranked: 'last' }`, a ballot also prefers every candidate it ranks to every candidate it leaves out, and says nothing between two candidates it leaves out. This applies to `condorcetWinner`, `schulzeRanking` and `pairwiseMatrix`.
 - **Borda:** a candidate missing from a ballot gets no points from it.
+- Missing entries of `candidates` (`undefined`, `null` or a hole left by `delete`) are ignored. The array counts as empty when nothing else is left.
 - Names that are not in `candidates` are ignored and do not take a rank. A name repeated on a ballot counts once, at its best rank.
 
 ```typescript
@@ -307,7 +309,7 @@ function bordaScores(
 
 - **Condorcet:** O(n² × m) where n = candidates, m = ballots
 - **Schulze:** O(n² × m + n³)
-- **Borda:** O(n × m) where n = candidates, m = ballots
+- **Borda:** O(n × m + n log n) where n = candidates, m = ballots
 
 All are efficient for typical election sizes (< 100 candidates, < 10,000 ballots).
 
