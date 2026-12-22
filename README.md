@@ -186,10 +186,13 @@ const ballots = [
   ['A', 'C']     // B not ranked
 ];
 
-// Both methods handle this gracefully
-condorcetWinner(candidates, ballots); // Works
-bordaWinner(candidates, ballots);     // Works
+condorcetWinner(candidates, ballots); // Returns 'A'
+bordaWinner(candidates, ballots);     // Returns 'A'
 ```
+
+- **Condorcet:** a head-to-head only counts the ballots that rank both candidates.
+- **Borda:** a candidate missing from a ballot gets no points from it.
+- Names that are not in `candidates` are ignored and do not take a rank. A name repeated on a ballot counts once, at its best rank.
 
 ## TypeScript Support
 

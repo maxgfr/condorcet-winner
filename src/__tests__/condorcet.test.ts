@@ -222,6 +222,17 @@ describe('condorcetWinner', () => {
     });
   });
 
+  describe('candidate names', () => {
+    it('should ignore a candidate listed twice', () => {
+      expect(condorcetWinner(['A', 'A', 'B'], [['A', 'B']])).toBe('A');
+    });
+
+    it('should accept names that exist on Object.prototype', () => {
+      const candidates = ['__proto__', 'constructor', 'toString'];
+      expect(condorcetWinner(candidates, [candidates])).toBe('__proto__');
+    });
+  });
+
   describe('incomplete ballots', () => {
     it('should handle ballots that do not include all candidates', () => {
       const candidates = ['Alice', 'Bob', 'Charlie'];
@@ -231,12 +242,9 @@ describe('condorcetWinner', () => {
         ['Alice', 'Charlie'], // Bob not ranked
       ];
 
-      // Alice beats Bob 1-0 (only 1 ballot has both)
-      // Alice beats Charlie 1-1 (tie)
-      // Bob beats Charlie 1-1 (tie)
-      // No clear Condorcet winner due to incomplete rankings
-      const result = condorcetWinner(candidates, ballots);
-      expect([null, 'Alice']).toContain(result);
+      // Only the ballots ranking both candidates count:
+      // Alice beats Bob 1-0 and Charlie 1-0, Bob beats Charlie 1-0
+      expect(condorcetWinner(candidates, ballots)).toBe('Alice');
     });
   });
 });

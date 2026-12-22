@@ -183,6 +183,42 @@ describe('bordaWinner', () => {
     });
   });
 
+  describe('malformed ballots', () => {
+    it('should not let names that are not candidates take points', () => {
+      // The only voter prefers A: B is not even ranked
+      expect(bordaWinner(['A', 'B'], [['X', 'Y', 'Z', 'A']])).toBe('A');
+    });
+
+    it('should return a candidate or null, never undefined', () => {
+      expect(bordaWinner(['A', 'B'], [['W', 'X', 'Y', 'Z', 'A', 'B']])).toBe(
+        'A',
+      );
+    });
+
+    it('should count a candidate once per ballot', () => {
+      const ballots = [
+        ['A', 'A', 'A'],
+        ['B', 'A'],
+        ['B', 'A'],
+      ];
+      // A: 3 + 2 + 2 = 7, B: 0 + 3 + 3 = 6, C: 0
+      expect(bordaWinner(['A', 'B', 'C'], ballots)).toBe('A');
+      // A: 3 + 2 + 2 + 2 = 9, B: 0 + 3 + 3 + 3 = 9
+      expect(bordaWinner(['A', 'B', 'C'], [...ballots, ['B', 'A']])).toBe(null);
+    });
+  });
+
+  describe('candidate names', () => {
+    it('should ignore a candidate listed twice', () => {
+      expect(bordaWinner(['A', 'A', 'B'], [['A', 'B']])).toBe('A');
+    });
+
+    it('should accept names that exist on Object.prototype', () => {
+      const candidates = ['__proto__', 'constructor', 'toString'];
+      expect(bordaWinner(candidates, [candidates])).toBe('__proto__');
+    });
+  });
+
   describe('score calculation verification', () => {
     it('should assign correct points for each position', () => {
       const candidates = ['A', 'B', 'C', 'D'];

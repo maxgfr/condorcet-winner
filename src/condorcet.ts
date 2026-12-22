@@ -26,70 +26,34 @@ export function condorcetWinner(
   candidates: string[],
   ballots: string[][],
 ): string | null {
-  // Validation des entrées
-  if (!candidates || candidates.length === 0) {
-    throw new Error('Candidates array cannot be empty');
-  }
-  if (!ballots || ballots.length === 0) {
-    throw new Error('Ballots array cannot be empty');
-  }
+  validateInputs(candidates, ballots);
 
-  // Créer une copie immuable pour éviter les mutations
-  const candidatesCopy = [...candidates];
+  const names = [...new Set(candidates)];
+  const rankings = rankBallots(names, ballots);
 
-  // Construire la matrice de comparaisons par paires
-  // pairwiseWins[A] contient l'ensemble des candidats que A bat
-  const pairwiseWins: Record<string, Set<string>> = {};
-  candidatesCopy.forEach((candidate) => {
-    pairwiseWins[candidate] = new Set();
-  });
-
-  // Pour chaque paire de candidats
-  for (let i = 0; i < candidatesCopy.length; i++) {
-    for (let j = i + 1; j < candidatesCopy.length; j++) {
-      const candidateA = candidatesCopy[i];
-      const candidateB = candidatesCopy[j];
-
-      let votesForA = 0;
-      let votesForB = 0;
-
-      // Compter les préférences dans chaque bulletin
-      ballots.forEach((ballot) => {
-        const indexA = ballot.indexOf(candidateA);
-        const indexB = ballot.indexOf(candidateB);
-
-        // Si les deux candidats sont dans ce bulletin
-        if (indexA !== -1 && indexB !== -1) {
-          if (indexA < indexB) {
-            // A est classé avant B (index plus petit = meilleur rang)
-            votesForA++;
-          } else {
-            votesForB++;
-          }
-        }
-      });
-
-      // Enregistrer qui gagne cette comparaison (majorité simple)
-      if (votesForA > votesForB) {
-        pairwiseWins[candidateA].add(candidateB);
-      } else if (votesForB > votesForA) {
-        pairwiseWins[candidateB].add(candidateA);
+  // Does `a` win the head-to-head against `b`? Only the ballots ranking both
+  // candidates count, and an exact tie is a win for neither.
+  const beats = (a: string, b: string): boolean => {
+    let margin = 0;
+    rankings.forEach((ranking) => {
+      const rankA = ranking.get(a);
+      const rankB = ranking.get(b);
+      if (rankA !== undefined && rankB !== undefined) {
+        margin += rankA < rankB ? 1 : -1;
       }
-      // En cas d'égalité exacte, aucun des deux ne bat l'autre
-    }
-  }
+    });
+    return margin > 0;
+  };
 
-  // Trouver le gagnant de Condorcet (bat tous les autres)
-  for (const candidate of candidatesCopy) {
-    const beatsAll = candidatesCopy.every(
-      (other) => candidate === other || pairwiseWins[candidate].has(other),
-    );
-    if (beatsAll) {
+  for (const candidate of names) {
+    if (
+      names.every((other) => candidate === other || beats(candidate, other))
+    ) {
       return candidate;
     }
   }
 
-  // Pas de gagnant de Condorcet (paradoxe de Condorcet)
+  // No Condorcet winner (Condorcet paradox)
   return null;
 }
 
@@ -101,7 +65,7 @@ export function condorcetWinner(
  * number of candidates), second receives n-1 points, and so on. The candidate
  * with the most total points wins.
  *
- * Unlike Condorcet, Borda count always produces a winner (no paradox) and
+ * Unlike Condorcet, Borda count has no paradox (only an exact tie is null) and
  * considers the intensity of preferences across all rankings, not just pairwise
  * comparisons.
  *
@@ -126,52 +90,52 @@ export function bordaWinner(
   candidates: string[],
   ballots: string[][],
 ): string | null {
-  // Validation des entrées
+  validateInputs(candidates, ballots);
+
+  const names = [...new Set(candidates)];
+  const scores = new Map<string, number>();
+  names.forEach((name) => scores.set(name, 0));
+
+  // First place is worth names.length points, second place one less, etc.
+  rankBallots(names, ballots).forEach((ranking) => {
+    ranking.forEach((rank, name) => {
+      scores.set(name, (scores.get(name) as number) + names.length - rank);
+    });
+  });
+
+  let maxScore = 0;
+  scores.forEach((score) => {
+    maxScore = Math.max(maxScore, score);
+  });
+  const winners = names.filter((name) => scores.get(name) === maxScore);
+
+  // An exact tie has no winner
+  return winners.length === 1 ? winners[0] : null;
+}
+
+function validateInputs(candidates: string[], ballots: string[][]): void {
   if (!candidates || candidates.length === 0) {
     throw new Error('Candidates array cannot be empty');
   }
   if (!ballots || ballots.length === 0) {
     throw new Error('Ballots array cannot be empty');
   }
+}
 
-  const numCandidates = candidates.length;
-
-  // Initialiser les scores Borda pour chaque candidat
-  const bordaScores: Record<string, number> = {};
-  candidates.forEach((candidate) => {
-    bordaScores[candidate] = 0;
-  });
-
-  // Calculer les points Borda pour chaque bulletin
-  ballots.forEach((ballot) => {
-    ballot.forEach((candidate, index) => {
-      // Le candidat en position `index` reçoit (numCandidates - index) points
-      // Position 0 (premier) = numCandidates points
-      // Position 1 (deuxième) = numCandidates - 1 points, etc.
-      if (bordaScores[candidate] !== undefined) {
-        bordaScores[candidate] += numCandidates - index;
+// Turns each ballot into candidate -> rank (0 is first). Names that are not
+// candidates do not take a rank, and a repeated name keeps its best one.
+function rankBallots(
+  names: string[],
+  ballots: string[][],
+): Map<string, number>[] {
+  const known = new Set(names);
+  return ballots.map((ballot) => {
+    const ranking = new Map<string, number>();
+    ballot.forEach((name) => {
+      if (known.has(name) && !ranking.has(name)) {
+        ranking.set(name, ranking.size);
       }
     });
+    return ranking;
   });
-
-  // Trouver le score maximum
-  let maxScore = -1;
-  let winnersWithMaxScore: string[] = [];
-
-  candidates.forEach((candidate) => {
-    const score = bordaScores[candidate];
-    if (score > maxScore) {
-      maxScore = score;
-      winnersWithMaxScore = [candidate];
-    } else if (score === maxScore) {
-      winnersWithMaxScore.push(candidate);
-    }
-  });
-
-  // Retourner null en cas d'égalité parfaite, sinon le gagnant
-  if (winnersWithMaxScore.length > 1) {
-    return null;
-  }
-
-  return winnersWithMaxScore[0];
 }
