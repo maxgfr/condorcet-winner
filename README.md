@@ -145,6 +145,23 @@ pairwiseMatrix(['A', 'B', 'C'], [['A', 'B', 'C'], ['B', 'C', 'A'], ['A', 'C', 'B
 // ]
 ```
 
+---
+
+### `bordaScores(candidates, ballots)`
+
+Returns the points behind `bordaWinner` as `{ candidate, rank, score }[]`, highest score first. Tied candidates share a rank as in `schulzeRanking`.
+
+```typescript
+import { bordaScores } from 'condorcet-winner';
+
+bordaScores(['A', 'B', 'C'], [['A', 'B', 'C'], ['A', 'C', 'B']]);
+// [
+//   { candidate: 'A', rank: 1, score: 6 },
+//   { candidate: 'B', rank: 2, score: 3 },
+//   { candidate: 'C', rank: 2, score: 3 }
+// ]
+```
+
 ## When to Use Each Method
 
 ### Use **Condorcet** when:
@@ -279,6 +296,11 @@ function bordaWinner(
   candidates: string[],
   ballots: string[][]
 ): string | null;
+
+function bordaScores(
+  candidates: string[],
+  ballots: string[][]
+): BordaScore[];
 ```
 
 ## Algorithm Complexity

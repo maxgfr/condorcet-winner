@@ -24,6 +24,13 @@ export interface RankedCandidate {
 }
 
 /**
+ * A candidate with its rank and its total of Borda points.
+ */
+export interface BordaScore extends RankedCandidate {
+  score: number;
+}
+
+/**
  * Determines the Condorcet winner using pairwise comparisons.
  *
  * The Condorcet method finds the candidate who would win a head-to-head
@@ -219,6 +226,39 @@ export function bordaWinner(
   candidates: string[],
   ballots: string[][],
 ): string | null {
+  const winners = bordaScores(candidates, ballots).filter(
+    ({ rank }) => rank === 1,
+  );
+
+  // An exact tie has no winner
+  return winners.length === 1 ? winners[0].candidate : null;
+}
+
+/**
+ * Gives the Borda points of every candidate, with the same rules as
+ * {@link bordaWinner}: first place is worth n points (n is the number of
+ * candidates), second place n-1, and a candidate left out of a ballot gets
+ * nothing from it.
+ *
+ * @param candidates - Array of candidate identifiers
+ * @param ballots - Array of ranked ballots, where each ballot is an array
+ *                  of candidates in order of preference
+ * @returns The candidates from the highest to the lowest score. Tied candidates
+ *          share a rank and keep the order of `candidates`
+ * @throws Error if candidates or ballots are empty
+ *
+ * @example
+ * ```typescript
+ * bordaScores(['A', 'B', 'C'], [['A', 'B', 'C'], ['A', 'C', 'B']]);
+ * // Returns [{ candidate: 'A', rank: 1, score: 6 },
+ * //          { candidate: 'B', rank: 2, score: 3 },
+ * //          { candidate: 'C', rank: 2, score: 3 }]
+ * ```
+ */
+export function bordaScores(
+  candidates: string[],
+  ballots: string[][],
+): BordaScore[] {
   validateInputs(candidates, ballots);
 
   const names = [...new Set(candidates)];
@@ -232,14 +272,12 @@ export function bordaWinner(
     });
   });
 
-  let maxScore = 0;
-  scores.forEach((score) => {
-    maxScore = Math.max(maxScore, score);
-  });
-  const winners = names.filter((name) => scores.get(name) === maxScore);
-
-  // An exact tie has no winner
-  return winners.length === 1 ? winners[0] : null;
+  const sorted = [...scores].sort(([, a], [, b]) => b - a);
+  return sorted.map(([candidate, score]) => ({
+    candidate,
+    rank: 1 + sorted.findIndex(([, other]) => other === score),
+    score,
+  }));
 }
 
 function validateInputs(candidates: string[], ballots: string[][]): void {
