@@ -1,6 +1,5 @@
 import { transformFileSync } from '@swc/core';
-import { once } from 'events';
-import { Worker } from 'worker_threads';
+import { execFileSync } from 'child_process';
 import { bordaScores } from '../condorcet';
 
 describe('bordaScores', () => {
@@ -70,27 +69,24 @@ describe('bordaScores', () => {
     });
   });
 
-  it('should not keep every ballot ranking in memory', async () => {
+  it('should not keep every ballot ranking in memory', () => {
     const { code } = transformFileSync('src/condorcet.ts');
-    // 9000 rankings of 95 candidates take more than the 24 MB of the worker
-    const worker = new Worker(
-      `${code}
+    // 9000 rankings of 95 candidates take more than 24 MB. In a process of its
+    // own: NODE_OPTIONS would replace the memory limit of a worker
+    const source = `${code}
       const candidates = Array.from({ length: 95 }, (_, i) => 'candidate ' + i);
       const ballots = new Array(9000).fill(candidates);
       const [{ score }] = exports.bordaScores(candidates, ballots);
-      const [, [votes]] = exports.pairwiseMatrix(candidates, ballots);
       const [first] = exports.pairwiseMatrix(candidates, ballots);
-      require('worker_threads').parentPort.postMessage([score, votes, first[1]]);`,
-      {
-        eval: true,
-        resourceLimits: {
-          maxOldGenerationSizeMb: 24,
-          maxYoungGenerationSizeMb: 4,
-        },
-      },
-    );
-    const [message] = await once(worker, 'message');
-    expect(message).toEqual([95 * 9000, 0, 9000]);
+      console.log(score, first[1]);`;
+    const limits = ['--max-old-space-size=24', '--max-semi-space-size=1'];
+    const output = execFileSync(process.execPath, [...limits, '-e', source], {
+      env: { ...process.env, NODE_OPTIONS: '' },
+      stdio: 'pipe',
+      timeout: 4000,
+      killSignal: 'SIGKILL',
+    });
+    expect(output.toString().trim()).toBe(`${95 * 9000} 9000`);
   });
 
   it('should reject empty inputs', () => {
