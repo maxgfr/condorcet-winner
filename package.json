@@ -1,6 +1,6 @@
 {
   "name": "condorcet-winner",
-  "version": "1.2.0",
+  "version": "2.0.0",
   "author": "maxgfr",
   "license": "MIT",
   "description": "A simple condorcet vote algorithm implementation in typescript",

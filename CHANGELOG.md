@@ -1,3 +1,20 @@
+# [2.0.0](https://github.com/maxgfr/condorcet-winner/compare/v1.2.0...v2.0.0) (2026-12-22)
+
+
+### Bug Fixes
+
+* ignore missing candidates and count the ballots one at a time ([6f14951](https://github.com/maxgfr/condorcet-winner/commit/6f14951e6f5253f5afd678db9b04a5abf9d6ad77))
+
+
+### Continuous Integration
+
+* read a ! after the commit type as a breaking change ([fb898f5](https://github.com/maxgfr/condorcet-winner/commit/fb898f5be36c15fca274910797ef0ceec3c3c1e4))
+
+
+### BREAKING CHANGES
+
+* was not released at all.
+
 # [1.2.0](https://github.com/maxgfr/condorcet-winner/compare/v1.1.2...v1.2.0) (2026-12-22)
 
 
